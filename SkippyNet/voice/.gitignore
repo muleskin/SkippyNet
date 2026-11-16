@@ -1,0 +1,5 @@
+.venv/
+samples/
+voice.env
+voice.log
+refs/

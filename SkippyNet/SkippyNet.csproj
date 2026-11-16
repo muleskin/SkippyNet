@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- net10.0 = cross-platform (Linux); the Windows build adds the desktop agent (Agent.cs:
+         WinForms tray icon + Windows media engine). Pick one with -f when publishing. -->
+    <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Skippy</AssemblyName>
+    <RootNamespace>SkippyNet</RootNamespace>
+
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Keep local publish/service output out of the build (Web SDK globs *.json/*.config). -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);publish/**;service/**</DefaultItemExcludes>
+    <!-- Own version, not the repo-wide MinVer tag version. -->
+    <MinVerSkip>true</MinVerSkip>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Version>1.0.10</Version>
+    <!-- System.Speech is Windows-only; it is only touched when DEMO_TTS=sapi. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(TargetFramework.Contains('-windows'))">
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <!-- Single-file publishes. -->
+  <PropertyGroup>
+    <CopyLooseFiles>PreserveNewest</CopyLooseFiles>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+  <!-- publish.ps1's standalone builds (the service install keeps web\ and SOUL.MD on disk) -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true' And '$(SelfContained)' == 'true'">
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- the web page and SOUL.MD are embedded, so only the exe is published -->
+    <CopyLooseFiles>Never</CopyLooseFiles>
+  </PropertyGroup>
+  <!-- Linux boxes (a Pi) often lack ICU; English-only formatting is all Skippy needs. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux'))">
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms adds these as global usings; they clash with ASP.NET names (Timer, Control...). -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Speech" Version="10.0.8" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="web\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="$(CopyLooseFiles)" />
+    <!-- Also inside the exe, so a single-file build needs nothing next to it (files on disk win). -->
+    <EmbeddedResource Include="web\**" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\SOUL.MD" LogicalName="SOUL.MD" />
+    <!-- Default persona: ..\SOUL.MD is copied next to the exe (rebuild after editing it). -->
+    <Content Include="..\SOUL.MD" Link="SOUL.MD" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="$(CopyLooseFiles)" />
+  </ItemGroup>
+
+</Project>

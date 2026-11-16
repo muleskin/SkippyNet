@@ -1,0 +1,17 @@
+bin/
+obj/
+publish/
+*.user
+.vs/
+
+# RAG: never commit copyrighted source material or the derived index
+books/
+index/
+*.pdf
+*.epub
+embeddings.npy
+chunks.json
+titles.json
+qa.jsonl
+service/
+dist/

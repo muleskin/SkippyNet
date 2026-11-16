@@ -1,0 +1,15 @@
+# build output
+bin/
+obj/
+SkippyNet/publish/
+SkippyNet/service/
+SkippyNet/dist/
+# your settings, state and voice files never belong in git
+*.env
+!*.env.example
+SkippyNet/state/
+SkippyNet/voice/.venv/
+SkippyNet/voice/samples/
+SkippyNet/voice/refs/
+SkippyNet/voice/*.log
+qa.jsonl

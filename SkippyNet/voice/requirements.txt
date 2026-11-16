@@ -1,0 +1,15 @@
+# Python 3.12 venv:  uv venv --python 3.12 .venv
+# 1) CUDA PyTorch first:
+#    uv pip install --python .venv\Scripts\python.exe torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+# 2) then:  uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+# Versions validated 2026-11-15 on Windows 11 + RTX 4070.
+coqui-tts==0.28.0
+six                      # undeclared coqui-tts dependency
+faster-whisper==1.2.1
+ctranslate2==4.9.0
+av>=15,<16               # PyAV 16+ dropped open(metadata_errors=) that faster-whisper 1.2.1 passes
+numpy<2.3
+soundfile
+aiohttp>=3.10
+nvidia-cublas-cu12       # CUDA 12 DLLs for ctranslate2 (registered by voice_server.py)
+nvidia-cudnn-cu12
