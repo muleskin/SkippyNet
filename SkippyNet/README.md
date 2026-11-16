@@ -40,6 +40,20 @@ dotnet run -c Release -f net10.0-windows10.0.19041.0 -- serve
 
 Open http://localhost:8080. The microphone only works on `localhost` or over HTTPS.
 
+## Quick start (Linux and macOS)
+
+From the repository root:
+
+```bash
+./install.sh              # installs the .NET 10 SDK into ~/.dotnet if needed, builds Skippy into ~/skippy
+cd ~/skippy && ./skippy serve      # then open http://localhost:8080
+./install.sh --service    # Linux: also install and start a systemd service "skippy" (asks for sudo)
+```
+
+It picks x64 or arm64 (Raspberry Pi 4/5 with a 64-bit OS) automatically. Settings are in `~/skippy/skippy.env`
+(created once, never overwritten); `--dir DIR` installs somewhere else, `--uninstall` removes the service.
+Re-run it after pulling new code to rebuild.
+
 ## Single-file builds (Windows and Linux)
 
 `.\publish.ps1` builds one self-contained file per platform into `dist\`, with the .NET runtime, the web page

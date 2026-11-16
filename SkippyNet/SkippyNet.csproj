@@ -3,7 +3,8 @@
   <PropertyGroup>
     <!-- net10.0 = cross-platform (Linux); the Windows build adds the desktop agent (Agent.cs:
          WinForms tray icon + Windows media engine). Pick one with -f when publishing. -->
-    <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(OS)' == 'Windows_NT'">net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Skippy</AssemblyName>
