@@ -118,6 +118,8 @@ DEMO_MODEL=qwen2.5:7b-instruct
 # speech: the voice server (SkippyNet/voice, needs an NVIDIA GPU). Without it replies are text only.
 DEMO_TTS=voice
 VOICE_URL=http://127.0.0.1:8775
+# spoken replies: on, off, or auto (off when the voice server runs on the CPU); each page has a voice button too
+# DEMO_SPEAK=auto
 # abilities
 # DEMO_HOME_PLACE=Austin, Texas
 # DEMO_MUSIC_DIR=$HOME/Music

@@ -48,6 +48,9 @@ internal static class BrainServer
     static readonly string ClientIpHeader = Env.Str("DEMO_CLIENT_IP_HEADER", "").Trim();
     static readonly bool BridgesEnabled = Env.Flag("DEMO_BRIDGES_ENABLED");
     static readonly string TtsMode = Env.Str("DEMO_TTS", "voice").Trim().ToLowerInvariant();
+    // Spoken replies: on, off, or auto (on unless the voice server runs on the CPU, where XTTS is
+    // too slow to wait for). Each page can override it with its voice button (X-Skippy-Speak).
+    static readonly string SpeakSetting = Env.Str("DEMO_SPEAK", "auto").Trim().ToLowerInvariant();
     // LLM backend: ollama (local) or claude (Claude Code CLI on a Claude subscription).
     static readonly string LlmMode = Env.Str("DEMO_LLM", "ollama").Trim().ToLowerInvariant();
     static readonly string ClaudeExe = Env.Str("CLAUDE_EXE", "claude").Trim();
@@ -166,6 +169,11 @@ internal static class BrainServer
             if (!IsLoopback(ctx)) return Results.StatusCode(403);
             Abilities.Alerts.Done(id);
             return Results.Json(new { ok = true });
+        });
+        app.MapGet("/api/speech", async () =>
+        {
+            var (speak, why) = await SpeechDefaultAsync();
+            return Results.Json(new { speak, why });
         });
         app.MapGet("/api/player", () => Results.Text(AgentHub.Player().ToJsonString(), "application/json"));
         app.MapPost("/api/player/duck", (HttpContext ctx) =>
@@ -400,9 +408,11 @@ internal static class BrainServer
             }
             QaLog(deviceId, userText, reply, ragUsed);
 
+            var speak = await WantsSpeechAsync(ctx);
             var resp = ctx.Response;
             resp.StatusCode = 200;
             resp.ContentType = "audio/L16; rate=24000; channels=1";
+            resp.Headers["X-Skippy-Spoken"] = speak ? "1" : "0";
             resp.Headers["X-Skippy-Reply"] = B64(reply);
             resp.Headers["X-Skippy-Transcript"] = B64(transcript);
             if (actions.Count > 0) resp.Headers["X-Skippy-Actions"] = B64(actions.ToJsonString());
@@ -416,7 +426,7 @@ internal static class BrainServer
             try
             {
                 await resp.StartAsync(ct);
-                foreach (var sentence in SplitSentences(reply))
+                foreach (var sentence in speak ? SplitSentences(reply) : [])
                 {
                     byte[] pcm;
                     try { pcm = await _tts.SynthAsync(sentence, ct); }
@@ -467,6 +477,40 @@ internal static class BrainServer
         if (r != null) await r.ExecuteAsync(ctx);
     }
 
+    // --- spoken replies on/off ---------------------------------------------------------------------
+
+    static (bool Value, string Why, DateTime At) _speechDefault = (true, "", DateTime.MinValue);
+
+    /// <summary>The server-wide default: DEMO_SPEAK, or for "auto" whether the voice server runs on a GPU.</summary>
+    static async Task<(bool Speak, string Why)> SpeechDefaultAsync()
+    {
+        if (SpeakSetting is "on" or "1" or "true") return (true, "DEMO_SPEAK=on");
+        if (SpeakSetting is "off" or "0" or "false") return (false, "DEMO_SPEAK=off");
+        if (TtsMode != "voice") return (true, "local voice");
+        if (DateTime.UtcNow - _speechDefault.At < TimeSpan.FromSeconds(60)) return (_speechDefault.Value, _speechDefault.Why);
+        bool value = true; string why = "voice server";
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var h = JsonNode.Parse(await _http.GetStringAsync(VoiceUrl + "/healthz", cts.Token));
+            var device = h?["device"]?.GetValue<string>() ?? "";
+            if (device.Equals("cpu", StringComparison.OrdinalIgnoreCase)) { value = false; why = "voice server is on the CPU"; }
+            else if (device != "") why = $"voice server on {device}";
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException) { why = "voice server unreachable"; }
+        _speechDefault = (value, why, DateTime.UtcNow);
+        return (value, why);
+    }
+
+    /// <summary>This request's choice (X-Skippy-Speak: 1/0 from the page's voice button), else the default.</summary>
+    static async Task<bool> WantsSpeechAsync(HttpContext ctx)
+    {
+        var h = ctx.Request.Headers["X-Skippy-Speak"].ToString();
+        if (h == "1") return true;
+        if (h == "0") return false;
+        return (await SpeechDefaultAsync()).Speak;
+    }
+
     /// <summary>Only the desktop agent on this PC may use /api/agent/*.</summary>
     static bool IsLoopback(HttpContext ctx) =>
         ctx.Connection.RemoteIpAddress is { } ip && System.Net.IPAddress.IsLoopback(ip);
@@ -488,6 +532,7 @@ internal static class BrainServer
     {
         var a = Abilities.Alerts.Get(DeviceId(ctx).Id, id);
         if (a is null) { ctx.Response.StatusCode = 404; return; }
+        if (!await WantsSpeechAsync(ctx)) { ctx.Response.StatusCode = 204; return; }   // voice off: chime only
         ctx.Response.ContentType = "audio/L16; rate=24000; channels=1";
         ctx.Response.Headers.CacheControl = "no-store";
         ctx.Response.Headers["X-Skippy-Reply"] = B64(a.Say);

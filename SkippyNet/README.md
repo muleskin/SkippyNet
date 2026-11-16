@@ -95,6 +95,11 @@ billing. Run as yourself, the CLI's own login is enough. A Windows service can't
 `DEMO_TTS=voice` (default) uses the voice server at `VOICE_URL`; `DEMO_TTS=sapi` uses a local Windows voice
 (`DEMO_SAPI_VOICE`, `DEMO_SAPI_RATE`). If speech fails, replies still appear as text.
 
+**Turning speech off:** the **voice** button at the top of the page switches spoken replies off or on for that
+browser. Off, the brain skips the voice entirely, so replies appear as text straight away, and timers just chime.
+The default for browsers that haven't chosen is `DEMO_SPEAK`: `on`, `off`, or `auto` (the default), which is
+off when the voice server runs on the CPU (`VOICE_DEVICE=cpu`), where XTTS takes several seconds per sentence.
+
 The voice server (`voice/`) needs Python 3.12 and an NVIDIA GPU:
 
 ```powershell

@@ -127,8 +127,11 @@ class Voice:
 
     def __init__(self, cfg: Settings, log: logging.Logger) -> None:
         self.cfg = cfg
-        log.info("loading Whisper %r on %s", cfg.asr_model, cfg.device)
-        self.whisper = WhisperModel(cfg.asr_model, device=cfg.device, compute_type=cfg.asr_compute)
+        compute = cfg.asr_compute
+        if cfg.device == "cpu" and compute in ("float16", "int8_float16"):
+            compute = "int8"          # half precision is GPU-only
+        log.info("loading Whisper %r on %s (%s)", cfg.asr_model, cfg.device, compute)
+        self.whisper = WhisperModel(cfg.asr_model, device=cfg.device, compute_type=compute)
         log.info("loading XTTS v2 on %s", cfg.device)
         self.xtts = TTS(model_name="tts_models/multilingual/multi-dataset/xtts_v2").to(cfg.device)
         self.builtin = sorted(getattr(self.xtts, "speakers", None) or [])
@@ -196,7 +199,7 @@ def build_app(voice: Voice, log: logging.Logger) -> web.Application:
         return web.json_response({"speaker": cfg.speaker or None, "speakers": voice.builtin})
 
     async def healthz(_request: web.Request) -> web.Response:
-        return web.json_response({"ok": True, "voice": voice.description, "asr_model": cfg.asr_model,
+        return web.json_response({"ok": True, "voice": voice.description, "device": cfg.device, "asr_model": cfg.asr_model,
                                   "tts_slots": cfg.synth_slots})
 
     app = web.Application(client_max_size=cfg.max_upload)

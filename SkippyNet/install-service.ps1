@@ -112,6 +112,8 @@ DEMO_MODEL=qwen2.5-coder:7b-instruct
 # sapi = local Windows voice; voice = the Python XTTS server at VOICE_URL
 DEMO_TTS=sapi
 VOICE_URL=http://127.0.0.1:8775
+# spoken replies: on, off, or auto (off when the voice server runs on the CPU); each page has a voice button too
+# DEMO_SPEAK=auto
 # ollama = local model above; claude = Claude Code CLI on your Claude subscription. For claude, run
 # "claude setup-token" as yourself and put the token below (the service can't see your own login).
 DEMO_LLM=ollama

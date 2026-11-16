@@ -1,6 +1,6 @@
 // Offline shell for the installed app. Only the page's own files are cached, network first, so
 // an update shows up on the next load; the API, music and audio always go to the server.
-const VERSION = 'skippy-shell-11';
+const VERSION = 'skippy-shell-12';
 const FILES = ['/', '/app.js', '/orb.js', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {

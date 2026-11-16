@@ -8,7 +8,7 @@
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  status: $('status'), wake: $('wake'), tip: $('tip'),
+  status: $('status'), wake: $('wake'), voice: $('voice'), tip: $('tip'),
   mic: $('mic-btn'), micLabel: $('mic-label'), halt: $('halt-btn'),
   typeBtn: $('type-btn'), typebox: $('typebox'), typeText: $('type-text'), typeClose: $('type-close'),
   bubble: $('bubble'), heard: $('heard'), said: $('said'),
@@ -32,7 +32,37 @@ const deviceId = (() => {
   }
   return id;
 })();
-const withDevice = (init = {}) => ({ ...init, headers: { ...(init.headers || {}), 'X-Device-Id': deviceId } });
+const withDevice = (init = {}) => ({
+  ...init,
+  headers: { ...(init.headers || {}), 'X-Device-Id': deviceId, 'X-Skippy-Speak': Speech.on ? '1' : '0' },
+});
+
+// Spoken replies on or off. Off, the server skips the voice entirely and replies arrive as text at
+// once (worth it when the voice server runs on a CPU). Until you choose, the server's default
+// applies: it is off when its voice runs on the CPU.
+const Speech = {
+  choice: prefs.get('skippy.voice', ''),     // 'on', 'off', or '' = server default
+  serverDefault: true,
+  get on() { return this.choice ? this.choice === 'on' : this.serverDefault; },
+  render() {
+    ui.voice.textContent = 'voice: ' + (this.on ? 'on' : 'off');
+    ui.voice.classList.toggle('off', !this.on);
+  },
+  async load() {
+    try {
+      const d = await (await fetch('/api/speech')).json();
+      this.serverDefault = !!d.speak;
+      ui.voice.title = 'Speak replies out loud, or just show them (server default: ' + (d.speak ? 'on' : 'off') + (d.why ? ', ' + d.why : '') + ')';
+    } catch { /* keep the last default */ }
+    this.render();
+  },
+};
+ui.voice.addEventListener('click', () => {
+  Speech.choice = Speech.on ? 'off' : 'on';
+  prefs.set('skippy.voice', Speech.choice);
+  Speech.render();
+  if (!Speech.on) { Sound.stop(); Sound.stopFiller(); }
+});
 
 // Reply headers carry UTF-8 text as base64.
 function b64text(value) {
@@ -233,9 +263,10 @@ async function converse(input) {
   if (Turn.busy) return;
   Turn.busy = true;
   Turn.abort = new AbortController();
+  let spoken = false;
   Bubble.hide();
   setMood('thinking');
-  Sound.startFiller();
+  if (Speech.on) Sound.startFiller();
   try {
     const recorded = input instanceof Blob;
     const resp = await fetch(recorded ? '/api/talk' : '/api/say', withDevice({
@@ -254,15 +285,16 @@ async function converse(input) {
     try { actions = JSON.parse(b64text(resp.headers.get('X-Skippy-Actions')) || '[]'); } catch { /* none */ }
     runActions(actions);
     Bubble.show(heard, said);
-    setMood('speaking');
-    await Sound.stream(resp, { onFirstAudio: Sound.stopFiller, onLength: Bubble.follow });
+    spoken = resp.headers.get('X-Skippy-Spoken') !== '0';
+    if (spoken) setMood('speaking');
+    await Sound.stream(resp, { onFirstAudio: Sound.stopFiller, onLength: spoken ? Bubble.follow : null });
   } catch (err) {
     if (err.name !== 'AbortError') console.warn('turn failed', err);
   } finally {
     Sound.stopFiller(); Sound.stop(); Bubble.stopFollow();
     Turn.busy = false; Turn.abort = null;
     setMood('idle');
-    Bubble.fadeLater();
+    Bubble.fadeLater(spoken ? 10000 : 20000);
     if (listener && mic.on) Wake.open();      // follow-up questions don't need the name
   }
 }
@@ -810,6 +842,9 @@ if (listener) {
   ui.tip.textContent = 'Tap Talk and speak, then tap again to send. Or use ⌨ to type.';
   ui.mic.classList.add('nudge');
 }
+Speech.render();
+Speech.load();
+setInterval(() => Speech.load(), 60000);
 showStatus();
 Alerts.refresh();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
