@@ -13,3 +13,4 @@ SkippyNet/voice/samples/
 SkippyNet/voice/refs/
 SkippyNet/voice/*.log
 qa.jsonl
+voice-refs/

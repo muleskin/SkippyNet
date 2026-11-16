@@ -1,0 +1,9 @@
+.git
+**/bin
+**/obj
+SkippyNet/publish
+SkippyNet/service
+SkippyNet/dist
+SkippyNet/state
+SkippyNet/voice
+*.env

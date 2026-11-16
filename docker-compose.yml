@@ -1,0 +1,59 @@
+# Skippy at https://skippy.oillie.cloud
+#
+# Runs behind the host's Traefik (traefik-a5as), which owns ports 80/443, gets the Let's Encrypt
+# certificate for skippy.oillie.cloud with its "letsencrypt" resolver and forwards to Skippy on :8080.
+# restart: unless-stopped brings it back after a reboot (the Docker service starts at boot).
+#
+#   cp docker/skippy.env.example skippy.env     # then edit it
+#   docker compose up -d --build
+name: skippy
+
+services:
+  skippy:
+    build: .
+    image: skippy:latest
+    container_name: skippy
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      TZ: ${TZ:-America/Chicago}    # timers and alarms use local time; containers are UTC otherwise
+    env_file:
+      - path: skippy.env
+        required: false
+    volumes:
+      - skippy-data:/data           # alerts, Spotify tokens
+      - skippy-home:/home/skippy    # Claude Code CLI config (DEMO_LLM=claude)
+    depends_on:
+      - skippy-voice
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: skippy_default
+      traefik.http.routers.skippy.rule: Host(`skippy.oillie.cloud`)
+      traefik.http.routers.skippy.entrypoints: websecure
+      traefik.http.routers.skippy.tls: "true"
+      traefik.http.routers.skippy.tls.certresolver: letsencrypt
+      traefik.http.services.skippy.loadbalancer.server.port: "8080"
+
+  # Skippy's voice: XTTS v2 text-to-speech + Whisper speech-to-text on the CPU. Internal only.
+  skippy-voice:
+    build: SkippyNet/voice
+    image: skippy-voice:latest
+    container_name: skippy-voice
+    restart: unless-stopped
+    expose:
+      - "8775"
+    environment:
+      COQUI_TOS_AGREED: "1"         # accepts the Coqui Public Model License (non-commercial use)
+      # Clone a recording you have the right to use (in ./voice-refs; several: /refs/a.wav;/refs/b.wav),
+      # or set VOICE_SPEAKER to a built-in XTTS voice (GET /speakers lists them) and VOICE_REF to "".
+      VOICE_REF: ${VOICE_REF:-/refs/ref_001.wav}
+      VOICE_SPEAKER: ${VOICE_SPEAKER:-}
+    volumes:
+      - skippy-voice-models:/home/voice   # XTTS + Whisper downloads (~2 GB)
+      - ./voice-refs:/refs:ro
+
+volumes:
+  skippy-data:
+  skippy-home:
+  skippy-voice-models:
